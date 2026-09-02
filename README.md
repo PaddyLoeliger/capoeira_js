@@ -95,6 +95,33 @@ deactivate
 - The JSON file `languages.json` contains the valid 2-letter ISO language codes used for validation.
 - Records that fail validation are kept in the reject file rather than being silently dropped.
 
+## Example input and output
+
+### Input row example
+
+```csv
+FIRST_NAME;LAST_NAME;SEX;ADDRESS;ZIP_CODE;CITY;COUNTRY;NATIONALITY;BIRTHDATE;NO_AVS;LANGUAGE
+Anna;Dupont;F;Rue du Lac 3;1000;Lausanne;CH;;12/08/1994;756.1234.5678.97;FR
+```
+
+### Output row example
+
+```csv
+N° PERSONNEL;NOM;PRENOM;DATE DE NAISSANCE;SEXE;N° AVS;PEID;NATIONALITE;LANGUE MATERNELLE;RUE;NUMERO;NPA;LOCALITE;PAYS
+;Dupont;Anna;12.08.1994;f;756.1234.5678.97;;CH;FR;Rue du Lac;3;1000;Lausanne;CH
+```
+
+## Release notes
+
+### v1.0.0
+
+- Initial project version
+- Reads a Cogito CSV export
+- Validates required columns, AVS numbers, and dates
+- Normalizes sex, country, address, and language fields
+- Uses ISO 639 2-letter language validation
+- Separates valid and rejected records into two CSV outputs
+
 ## Example use case
 
 A sports club exports all member children from Cogito, cleans the data with this project, and then uploads the resulting file to the Jeunesse+Sport platform for the Swiss youth training import.
