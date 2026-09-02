@@ -1,0 +1,22 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache and bytecode
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.pyo
+
+# Local editor settings
+.vscode/
+.idea/
+.DS_Store
+
+# Generated project artifacts
+languages.json
+*.log
+
+# Local data files (keep private if generated in the repo)
+*.csv
