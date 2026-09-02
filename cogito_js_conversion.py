@@ -4,6 +4,8 @@ from datetime import datetime
 import sys
 import json
 from pathlib import Path
+from collections import Counter
+
 
 # Input variables
 
@@ -186,6 +188,8 @@ def transform_langue_maternelle(langue, languages):
 def process_row(row, languages):
     filtered_row = {MAP_COLUMNS[col]: row[col] for col in COLUMNS_KEEP}
     errors = []
+    observations = []
+
 
     # Validate the AVS number before acceptance.
     errors.extend(validate_avs(filtered_row["N° AVS"]))
@@ -196,13 +200,23 @@ def process_row(row, languages):
     errors.extend(sex_data["errors"])
 
     filtered_row["NATIONALITE"] = transform_nationalite(filtered_row["NATIONALITE"])
+
+    original_language = filtered_row["LANGUE MATERNELLE"].strip().upper()
     filtered_row["LANGUE MATERNELLE"] = transform_langue_maternelle(filtered_row["LANGUE MATERNELLE"], languages)
+    if original_language not in languages:
+        observations.append("LANGUAGE_DEFAULTED_TO_FR")
 
     # Normalize the country and address fields.
+    original_country = filtered_row["PAYS"].strip()
     filtered_row["PAYS"] = transform_country(filtered_row["PAYS"])
+    if original_country == "":
+        observations.append("COUNTRY_DEFAULTED_TO_CH")
+
     address_data = transform_address(filtered_row["RUE"])
     filtered_row["RUE"] = address_data["street"]
     filtered_row["NUMERO"] = address_data["number"]
+    if address_data["number"] == "":
+        observations.append("ADDRESS_WITHOUT_NUMBER")
 
     # Normalize and validate the birthdate.
     birthdate_data = transform_birthdate(filtered_row["DATE DE NAISSANCE"], DATE_FORMATS)
@@ -212,12 +226,16 @@ def process_row(row, languages):
     # Reject the record if any validation error was raised.
     if errors:
         filtered_row["ERRORS"] = "|".join(errors)
-    return {"row": filtered_row, "errors": errors}
+    return {"row": filtered_row, "errors": errors,"observations": observations,}
 
 def main(input_file,output_file,reject_file):
-
+    
     languages_path = Path(__file__).resolve().parent / "languages.json"
     languages = load_languages(languages_path)
+
+    metrics = Counter()
+    error_counts = Counter()
+    observation_counts = Counter()
 
     # Open the input CSV file, map the expected columns, and process each row.
     with open(input_file, newline='') as csvfile:
@@ -233,12 +251,21 @@ def main(input_file,output_file,reject_file):
 
         # Process each row from the input CSV file.
         for row in reader:
+            metrics["rows_read"] += 1
+
             result = process_row(row, languages)
             if result["errors"]:
                 rejected_records.append(result["row"])
+                metrics["rows_rejected"] += 1
+                for error in result["errors"]:
+                    error_counts[error] += 1
             else:
                 valid_records.append(result["row"])
+                metrics["rows_valid"] += 1
 
+            observation_counts.update(result["observations"])
+
+    dq_report = build_dq_report(metrics, error_counts, observation_counts)
 
     with open(output_file, 'w', newline='', encoding='utf-8-sig') as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=FINAL_COLUMNS, delimiter=';')
@@ -250,17 +277,73 @@ def main(input_file,output_file,reject_file):
         writer.writeheader()
         writer.writerows(rejected_records)
 
+
+    dq_report_file = Path(output_file).with_suffix(".dq.json")
+
+    write_dq_report(dq_report, dq_report_file)
+    print_dq_report(dq_report)
+
+def build_dq_report(metrics, error_counts, observation_counts):
+    rows_read = metrics["rows_read"]
+    rows_valid = metrics["rows_valid"]
+    rows_rejected = metrics["rows_rejected"]
+
+    if rows_read != rows_valid + rows_rejected:
+        raise RuntimeError(
+            "Row reconciliation failed: "
+            f"rows_read={rows_read}, "
+            f"rows_valid={rows_valid}, "
+            f"rows_rejected={rows_rejected}"
+        )
+
+    rejection_rate = (
+        rows_rejected / rows_read
+        if rows_read > 0
+        else 0
+    )
+
+    return {
+        "rows_read": rows_read,
+        "rows_valid": rows_valid,
+        "rows_rejected": rows_rejected,
+        "rejection_rate": round(rejection_rate, 4),
+        "errors": dict(sorted(error_counts.items())),
+        "observations": dict(sorted(observation_counts.items())),
+    }
+
+def print_dq_report(report):
+    print("\nProcessing complete")
+    print("-------------------")
+    print(f"Rows read:       {report['rows_read']}")
+    print(f"Rows valid:      {report['rows_valid']}")
+    print(f"Rows rejected:   {report['rows_rejected']}")
+    print(f"Rejection rate:  {report['rejection_rate']:.2%}")
+
+    if report["errors"]:
+        print("\nValidation errors:")
+        for error, count in report["errors"].items():
+            print(f"  {error}: {count}")
+
+    if report["observations"]:
+        print("\nData observations:")
+        for observation, count in report["observations"].items():
+            print(f"  {observation}: {count}")
+
+def write_dq_report(report, dq_report_file):
+    with open(dq_report_file, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+
 if __name__ == "__main__":
     if len(sys.argv) == 4:
         input_file = sys.argv[1]
         output_file = sys.argv[2]
         reject_file = sys.argv[3]
-    elif len(sys.argv) == 1:
-        input_file = input_file
-        output_file = output_file
-        reject_file = reject_file
-    else:
-        print("Usage: python cogito_js_conversion.py <input_file> <output_file> <reject_file>")
+
+    elif len(sys.argv) != 1:
+        print(
+            "Usage: python cogito_js_conversion.py "
+            "<input_file> <output_file> <reject_file>"
+        )
         sys.exit(1)
 
     main(input_file, output_file, reject_file)
