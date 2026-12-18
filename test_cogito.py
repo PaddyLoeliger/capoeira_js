@@ -40,6 +40,11 @@ def test_validate_schema(actual_columns, required_columns, expected_errors):
     "input_value, expected_errors",
     [
         ("756.1234.5678.97", []),
+        (" 756.1234.5678.97 ", []),
+        ("756.0000.0000.02", []),  # made-up number
+        ("756.0000.0000.40", []),  # made-up number with check digit 0
+        ("756.1234.5678.90", ["INVALID_AVS_CHECK_DIGIT"]),  # wrong last digit
+        ("756.1234.5687.97", ["INVALID_AVS_CHECK_DIGIT"]),  # two digits swapped
         ("bad-avs", ["INVALID_AVS"]),
         ("756.1234.56789.7", ["INVALID_AVS"]),
         ("", ["EMPTY_AVS"]),

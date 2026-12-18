@@ -26,7 +26,7 @@ The script:
 
 - reads a source CSV file with `;` as separator
 - checks that the required columns are present
-- validates AVS numbers
+- validates the format and check digit of AVS numbers
 - normalizes fields such as sex, country, language, address, and birthdate
 - validates the mother tongue using the ISO 639 two-letter list
 - writes valid records to a final CSV

@@ -201,18 +201,19 @@ For dirty number values such as `3aran`, only the numeric portion required by th
 
 ### AVS
 
-AVS numbers are structurally validated against the expected presentation format.
+AVS numbers are validated against the expected presentation format. The last digit is then verified as a check digit, calculated as in EAN-13 barcodes.
 
 Example:
 
     756.1234.5678.97
 
-Validation is structural only; checksum validation is outside the project's current requirements.
+This catches typing errors such as a wrong digit. It does not confirm that the number was issued or belongs to the person.
 
 Possible errors include:
 
     EMPTY_AVS
     INVALID_AVS
+    INVALID_AVS_CHECK_DIGIT
 
 ### Sex
 
@@ -482,6 +483,7 @@ Examples:
 Examples:
 
     malformed AVS       -> INVALID_AVS
+    wrong check digit   -> INVALID_AVS_CHECK_DIGIT
     impossible date     -> INVALID_BIRTHDATE
     unsupported sex     -> INVALID_SEX
 
@@ -597,9 +599,9 @@ For significantly larger files, records could instead be streamed directly to th
 
 ### AVS Validation
 
-AVS validation checks structural format only.
+AVS validation checks the format and the check digit only.
 
-It does not perform checksum validation.
+It cannot detect every typing error, or confirm that a number was issued or belongs to the person.
 
 ### Address Parsing
 
