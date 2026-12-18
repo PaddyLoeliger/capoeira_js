@@ -102,7 +102,15 @@ def validate_schema(actual_columns, required_columns):
         errors.append(f"MISSING_{col}")
     return errors
 
+def has_valid_avs_check_digit(avs_number):
+    """Check the last digit of an AVS number, calculated as in EAN-13 barcodes."""
+    digits = [int(char) for char in avs_number if char.isdigit()]
+    # The first 12 digits are weighted 1, 3, 1, 3, ...
+    total = sum(digit * (3 if i % 2 else 1) for i, digit in enumerate(digits[:12]))
+    return (10 - total % 10) % 10 == digits[12]
+
 def validate_avs(avs_number):
+    """Check the format of an AVS number, then its check digit."""
     avs_number = avs_number.strip()
     errors = []
 
@@ -110,6 +118,8 @@ def validate_avs(avs_number):
         errors.append("EMPTY_AVS")
     elif not pattern_avs.match(avs_number):
         errors.append("INVALID_AVS")
+    elif not has_valid_avs_check_digit(avs_number):
+        errors.append("INVALID_AVS_CHECK_DIGIT")
 
     return errors
 
